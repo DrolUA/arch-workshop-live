@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['build.sh', '.github/workflows/build.yml']
+    paths: ['build.sh']
 permissions:
   contents: read
 concurrency:
@@ -12,7 +12,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 65
+    timeout-minutes: 85
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,7 +28,7 @@ jobs:
       - name: Install VM tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf socat imagemagick
       - name: Boot the ISO via UEFI
         shell: bash
         run: |
@@ -41,7 +41,7 @@ jobs:
             -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
             -drive if=pflash,format=raw,file=ovmf-vars.fd \
             -cdrom "$iso" -boot order=d -display none -serial file:boot.log \
-            -nic user -no-reboot > qemu.log 2>&1 &
+            -monitor unix:monitor.sock,server=on,wait=off -nic user -no-reboot > qemu.log 2>&1 &
           vm=$!
           trap 'kill "$vm" 2>/dev/null || true; wait "$vm" 2>/dev/null || true' EXIT
           ok=0
@@ -52,6 +52,15 @@ jobs:
           done
           cat boot.log qemu.log || true
           test "$ok" -eq 1
+          sleep 4
+          printf 'screendump %s/desktop.ppm\n' "$PWD" | timeout 5 socat - UNIX-CONNECT:monitor.sock || true
+          if test -s desktop.ppm; then convert desktop.ppm desktop.png || true; fi
+      - name: Upload desktop preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-preview
+          path: desktop.png
+          if-no-files-found: ignore
       - name: Upload verified ISO
         uses: actions/upload-artifact@v4
         with:
@@ -73,3 +82,42 @@ jobs:
             qemu.log
           if-no-files-found: ignore
           retention-days: 2
+  publish-v2:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: workshop-live-x86_64
+          path: verified
+      - name: Publish verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          grep -q WORKSHOP_LIVE_OK verified/boot.log
+          cd verified/out
+          sha256sum -c SHA256SUMS
+          iso="$(find . -maxdepth 1 -name 'workshop-live-v2*.iso' -printf '%f\n' -quit)"
+          test -n "$iso"
+          tag="v2.0.0"
+          assets=(SHA256SUMS)
+          if [[ "$(stat -c %s "$iso")" -gt 1950000000 ]]; then
+            split -b 900M -d -a 2 "$iso" "$iso.part"
+            sha256sum "$iso".part* > SHA256SUMS.parts
+            assets+=(SHA256SUMS.parts "$iso".part*)
+            notes="Verified UEFI boot. Download every ISO part and join in numeric order; verify SHA256SUMS before flashing. Full ISO is also in the Actions artifact."
+          else
+            assets+=("$iso")
+            notes="Verified UEFI boot. Download ISO and verify SHA256SUMS before flashing."
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release exists; refusing to replace it silently."
+            exit 1
+          fi
+          gh release create "$tag" "${assets[@]}" --target "$GITHUB_SHA" --prerelease --title "Workshop Live v2" --notes "$notes"
