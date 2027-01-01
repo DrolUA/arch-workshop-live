@@ -1,0 +1,75 @@
+name: Build Workshop Live ISO
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['build.sh', '.github/workflows/build.yml']
+permissions:
+  contents: read
+concurrency:
+  group: workshop-live
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate shell
+        run: bash -n build.sh
+      - name: Build hybrid Archiso
+        run: |
+          df -h
+          docker run --rm --privileged -v "$GITHUB_WORKSPACE:/build" -w /build archlinux:base bash /build/build.sh
+          ls -lh out/
+          (cd out && sha256sum -c SHA256SUMS)
+      - name: Install VM tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
+      - name: Boot the ISO via UEFI
+        shell: bash
+        run: |
+          set -euo pipefail
+          iso="$(find out -maxdepth 1 -name '*.iso' -print -quit)"
+          cp /usr/share/OVMF/OVMF_VARS_4M.fd ovmf-vars.fd
+          accel=tcg
+          if [[ -r /dev/kvm && -w /dev/kvm ]]; then accel=kvm; fi
+          qemu-system-x86_64 -machine q35 -accel "$accel" -m 3072 -smp 2 \
+            -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
+            -drive if=pflash,format=raw,file=ovmf-vars.fd \
+            -cdrom "$iso" -boot order=d -display none -serial file:boot.log \
+            -nic user -no-reboot > qemu.log 2>&1 &
+          vm=$!
+          trap 'kill "$vm" 2>/dev/null || true; wait "$vm" 2>/dev/null || true' EXIT
+          ok=0
+          for i in $(seq 1 90); do
+            if grep -q WORKSHOP_LIVE_OK boot.log 2>/dev/null; then ok=1; break; fi
+            if ! kill -0 "$vm" 2>/dev/null; then break; fi
+            sleep 5
+          done
+          cat boot.log qemu.log || true
+          test "$ok" -eq 1
+      - name: Upload verified ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: workshop-live-x86_64
+          path: |
+            out/*.iso
+            out/SHA256SUMS
+            boot.log
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - name: Upload VM diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: boot-diagnostics
+          path: |
+            boot.log
+            qemu.log
+          if-no-files-found: ignore
+          retention-days: 2
