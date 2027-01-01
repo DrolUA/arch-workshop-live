@@ -68,6 +68,7 @@ xdotool
 tk
 kicad
 kicad-library
+openscad
 openttd
 openttd-opengfx
 dosbox
@@ -261,6 +262,7 @@ menu "Electronics" applications-development {
     prog "Arduino IDE" applications-development /opt/arduino-ide/arduino-ide
     prog "Arduino CLI" utilities-terminal xterm -e sh -c 'arduino-cli version; exec bash'
     prog "KiCad" applications-engineering kicad
+    prog "OpenSCAD" openscad openscad
     prog "Component inventory" accessories-calculator /usr/bin/python /usr/local/share/workshop/inventory.py
 }
 menu "Games" applications-games {
@@ -340,9 +342,13 @@ for i in $(seq 1 150); do
     runuser -u workshop -- python /usr/local/share/workshop/inventory.py --self-test > /tmp/workshop-inventory-test || exit 1
     runuser -u workshop -- kicad-cli version > /tmp/workshop-kicad-version || exit 1
     test -x /usr/bin/openttd && test -x /usr/bin/dosbox || exit 1
+    runuser -u workshop -- openscad --version > /tmp/workshop-openscad-version 2>&1 || exit 1
+    printf "cube([10,10,10]);\n" > /tmp/workshop-test.scad
+    runuser -u workshop -- env QT_QPA_PLATFORM=offscreen openscad -o /tmp/workshop-test.stl /tmp/workshop-test.scad > /tmp/workshop-openscad-test 2>&1 || exit 1
+    test -s /tmp/workshop-test.stl || exit 1
     ldd /opt/arduino-ide/arduino-ide > /tmp/workshop-ide-libs || exit 1
     if grep -q 'not found' /tmp/workshop-ide-libs; then exit 1; fi
-    { echo WORKSHOP_LIVE_OK; free -m; cat /tmp/workshop-office-version /tmp/workshop-cli-version /tmp/workshop-inventory-test /tmp/workshop-kicad-version; } > /dev/ttyS0
+    { echo WORKSHOP_LIVE_OK; free -m; cat /tmp/workshop-office-version /tmp/workshop-cli-version /tmp/workshop-inventory-test /tmp/workshop-kicad-version /tmp/workshop-openscad-version; } > /dev/ttyS0
     exit 0
   fi
   sleep 2
