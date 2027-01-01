@@ -22,13 +22,13 @@ jobs:
           test "$GH_REPO" = 'DrolUA/arch-workshop-live'
           test "$(gh run view 53186974883 --repo "$GH_REPO" --json conclusion --jq .conclusion)" = success
           gh run download 53186974883 --repo "$GH_REPO" --name workshop-live-x86_64 --dir verified
-          cd verified
+          grep -q WORKSHOP_LIVE_OK verified/boot.log
+          cd verified/out
           sha256sum -c SHA256SUMS
-          grep -q WORKSHOP_LIVE_OK boot.log
           printf '%s  %s\n' '7947cd12ac0cbc2e1e6c9b36e0fa61df4b31fb6c1cd02d6b6fdfb4e54eda8071' 'workshop-live-2027.01.01-x86_64.iso' | sha256sum -c -
       - name: Publish the exact verified ISO
         shell: bash
         run: |
           set -euo pipefail
-          gh release create v2027.01.01 --repo "$GH_REPO" --target 5cf79a07eea65fab3341b1a220cd53042a87792e --prerelease --title 'Workshop Live 2027.01.01' --notes 'Unofficial live image. UEFI desktop smoke test passed; physical Mac hardware and Wi-Fi remain untested. Verify SHA256SUMS before writing to USB.' verified/workshop-live-2027.01.01-x86_64.iso verified/SHA256SUMS
+          gh release create v2027.01.01 --repo "$GH_REPO" --target 5cf79a07eea65fab3341b1a220cd53042a87792e --prerelease --title 'Workshop Live 2027.01.01' --notes 'Unofficial live image. UEFI desktop smoke test passed; physical Mac hardware and Wi-Fi remain untested. Verify SHA256SUMS before writing to USB.' verified/out/workshop-live-2027.01.01-x86_64.iso verified/out/SHA256SUMS
           gh release view v2027.01.01 --repo "$GH_REPO" --json url,assets
