@@ -1,14 +1,19 @@
 # Workshop Live (Arch Linux based)
 
-Unofficial x86_64 live image for an Intel MacBook Air, especially the 2014 model with 4 GB RAM. Built using the official Archiso releng profile and signed packages from the official Arch repositories.
+Unofficial x86_64 live image for Intel MacBook Air, especially the 2014 model with 4 GB RAM. Official Archiso releng profile and signed Arch packages.
 
-- IceWM, Firefox, PCManFM, Geany and xterm.
-- NetworkManager + tray icon; Broadcom STA DKMS and matching kernel headers.
-- Intel Haswell H.264 video acceleration support, PipeWire audio and USB serial group.
-- Automatic local desktop login as the non-root workshop user. The live account can use sudo locally; remote SSH is disabled. No credentials or Wi-Fi passwords are included.
-- No automatic installation, partitioning, or mounting of internal disks. Do not open or change internal disks unless you intend to.
-- Normal live sessions do not persist changes after reboot. Wi-Fi compatibility must be checked on the actual Mac.
+## Version 2
+- Lightweight IceWM dark panel with quick launch buttons and PCManFM desktop, including right-click folder creation and text file template.
+- Firefox, Geany, Git, Python, terminal, screenshots, archive manager, sound settings and display arrangement.
+- LibreOffice Writer, Calc, Impress; Russian and Ukrainian translations.
+- Arduino CLI and checksum-verified official Arduino IDE 2.3.11. Board cores are installed separately when needed.
+- KiCad with symbol/footprint libraries; 3D libraries not preloaded. Local SQLite components inventory supports search, quantity, bin, notes, CSV export and database copy.
+- Games menu: OpenTTD, DOSBox and optional game catalog. DOSBox requires your own game data.
+- NetworkManager/Broadcom STA DKMS as in v1; Intel graphics; PipeWire; USB serial access.
+- No automatic installation, partitioning or mounting of internal disks; no Wi-Fi passwords embedded. Remote SSH disabled.
+- Live changes disappear on reboot. Save source code, office files, and inventory database on persistent external storage. Do not install large packages on the 4 GB live session.
 
-Download the ISO and SHA256SUMS artifact from the successful GitHub Actions run. Verify the checksum. Write the ISO to a separate USB drive using DD mode. Hold Option (Alt) at Mac power-on and choose EFI Boot. Do not run an installer.
+## Download and boot
+Use the verified GitHub release or full ISO from the successful GitHub Actions artifact. If release contains numbered parts, download all parts, concatenate in numeric order into the original ISO filename, then verify SHA256SUMS. Use DD mode on an explicitly selected USB drive; its existing contents will be erased. Hold Option (Alt) during Mac power-on and choose EFI Boot. Do not run an installer.
 
-Build method: standard free GitHub-hosted runner, official Arch Linux container, archiso; EFI boot test in a VM. The ISO is not an official Arch Linux release.
+Build: free GitHub-hosted Linux runner, Arch Linux container, archiso, UEFI boot smoke test. Physical Mac hardware compatibility and GUI applications still require testing. The ISO is not an official Arch Linux release.
